@@ -29,9 +29,9 @@ pnpm install
 pnpm run dev
 
 # Type checking, lint, build
- pnpm run type-check
- pnpm run lint
- pnpm run build
+pnpm run type-check
+pnpm run lint
+pnpm run build
 ```
 
 Tip: During development, the renderer hot‑reloads. Changes to the Electron main process (files in `src/main`) require a restart of the dev app.
