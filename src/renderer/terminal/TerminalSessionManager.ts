@@ -30,6 +30,7 @@ import {
   type TerminalSearchMatch,
 } from './terminalSearch';
 import { scheduleTerminalWriteDrain } from './writeDrainScheduler';
+import { shouldScrollViewportForLocalInput } from './terminalViewport';
 import { rpc } from '@/lib/rpc';
 import { APP_SHORTCUTS, normalizeShortcutKey } from '@/hooks/useKeyboardShortcuts';
 
@@ -851,6 +852,7 @@ export class TerminalSessionManager {
           window.electronAPI.ptyInput({ id: this.id, data: '\r' });
         }, submitDelayMs);
         pendingInjectionManager.markUsed();
+        this.scrollToBottomForLocalInput(filtered, isNewlineInsert);
         this.logSlowInputHandler(startedAt);
         return;
       }
@@ -859,8 +861,24 @@ export class TerminalSessionManager {
     if (isEnterPress && !isNewlineInsert && submittedText) {
       agentStatusStore.markUserInputSubmitted({ ptyId: this.id });
     }
+    this.scrollToBottomForLocalInput(filtered, isNewlineInsert);
     window.electronAPI.ptyInput({ id: this.id, data: filtered });
     this.logSlowInputHandler(startedAt);
+  }
+
+  /**
+   * When the user has scrolled into scrollback, xterm keeps the viewport fixed while
+   * they type. Scroll to the bottom so the shell prompt and input stay visible
+   * (matches common terminal behavior; see generalaction/emdash#1384).
+   */
+  private scrollToBottomForLocalInput(data: string, isNewlineInsert: boolean) {
+    if (isNewlineInsert) return;
+    if (!shouldScrollViewportForLocalInput(data)) return;
+    try {
+      this.terminal.scrollToBottom();
+    } catch (error) {
+      log.warn('Failed to scroll to bottom on local input', { id: this.id, error });
+    }
   }
 
   private logSlowInputHandler(startedAt: number) {
